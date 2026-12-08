@@ -1,0 +1,35 @@
+name: CI
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  reuse:
+    if: >-
+      github.event_name == 'pull_request' &&
+      ((github.head_ref == 'develop' && github.base_ref == 'homolog') ||
+       (github.head_ref == 'homolog' && github.base_ref == 'main'))
+    uses: andersonflima/pr-automation/.github/workflows/reuse-verified-tree.yml@bot/infra/u4af23320
+    permissions:
+      contents: read
+      actions: read
+      checks: write
+  verify:
+    needs: reuse
+    if: ${{ !cancelled() && needs.reuse.outputs.reused != 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Suite simulada (90 s)
+        run: sleep 90 && ls
+      - name: Registrar arvore verificada
+        if: success()
+        continue-on-error: true
+        uses: andersonflima/pr-automation/.github/actions/record-verified-tree@bot/infra/u4af23320
+        with:
+          token: ${{ github.token }}
